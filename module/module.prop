@@ -1,0 +1,6 @@
+id=viperfx-re-x86_64
+name=ViPERFX-RE x86_64
+version=0.6.1-x86_64
+versionCode=20261226
+author=Diona (Demoneiso)
+description=Experimental ViPERFX-RE native audio effect driver for Android x86_64
