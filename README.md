@@ -31,3 +31,6 @@ Experimental. CI verifies the ELF architecture and compilation only. Runtime loa
 
 - Native DSP: [AndroidAudioMods/ViPERFX_RE](https://github.com/AndroidAudioMods/ViPERFX_RE)
 - Original redesign: [WSTxda/ViperFX-RE-Releases](https://github.com/WSTxda/ViperFX-RE-Releases)
+
+
+CI setup updated to download Android NDK directly; see Actions for build status.
