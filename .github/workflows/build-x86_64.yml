@@ -1,0 +1,84 @@
+name: Build ViPERFX-RE x86_64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-x86_64.yml'
+      - 'module/**'
+      - 'README.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      - name: Install Android SDK tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Checkout ViPERFX-RE source
+        uses: actions/checkout@v4
+        with:
+          repository: AndroidAudioMods/ViPERFX_RE
+          path: upstream
+          submodules: recursive
+
+      - name: Configure x86_64 build
+        run: |
+          cmake -S upstream -B build-x86_64 \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=x86_64 \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compile
+        run: cmake --build build-x86_64 --parallel 2
+
+      - name: Verify binary architecture
+        run: |
+          test -s build-x86_64/libv4a_re.so
+          file build-x86_64/libv4a_re.so
+          readelf -h build-x86_64/libv4a_re.so | grep -E 'Class:|Machine:'
+          readelf -h build-x86_64/libv4a_re.so | grep -q 'Advanced Micro Devices X86-64'
+
+      - name: Package Magisk module
+        run: |
+          mkdir -p package/system/vendor/lib64/soundfx
+          cp module/module.prop package/module.prop
+          cp build-x86_64/libv4a_re.so package/system/vendor/lib64/soundfx/libv4a_re.so
+          cat > package/README-INSTALL.txt <<'EOF'
+          ViPERFX-RE x86_64 native driver
+
+          This package contains libv4a_re.so built for Android x86_64.
+          Install with Magisk, KernelSU or APatch, then reboot.
+
+          The audio effect must also be registered in the active audio_effects.xml:
+            <library name="v4a_re" path="libv4a_re.so"/>
+            <effect name="v4a_standard_re" library="v4a_re" uuid="90380da3-8536-4744-a6a3-5731970e640f"/>
+
+          Registration location and SELinux permissions depend on the device's Audio HAL.
+          A successful native compilation does not guarantee that the OS audio framework
+          accepts or loads the effect. Check logcat and dumpsys media.audio_flinger.
+          EOF
+          (cd package && zip -r ../ViPERFX-RE-x86_64.zip .)
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViPERFX-RE-x86_64
+          path: |
+            ViPERFX-RE-x86_64.zip
+            build-x86_64/libv4a_re.so
+          if-no-files-found: error
